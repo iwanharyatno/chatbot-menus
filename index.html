@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Product Chatbot</title>
+    <style>
+        /* Base Reset */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f4f7f6;
+            padding: 20px;
+        }
+
+        /* Chat Container */
+        #chat-widget {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            width: 350px;
+            max-width: calc(100% - 40px);
+            height: 500px;
+            background: #ffffff;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 1px solid #e0e0e0;
+        }
+
+        /* Chat Header */
+        #chat-header {
+            background: #007bff;
+            color: #ffffff;
+            padding: 16px;
+            font-weight: 600;
+            font-size: 16px;
+            text-align: center;
+            border-bottom: 1px solid #0069d9;
+        }
+
+        /* Chat Body (Messages) */
+        #chat-body {
+            flex: 1;
+            padding: 16px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background-color: #fafafa;
+        }
+
+        /* Message Bubbles */
+        .message {
+            max-width: 80%;
+            padding: 12px 16px;
+            border-radius: 16px;
+            font-size: 14px;
+            line-height: 1.4;
+            animation: fadeIn 0.3s ease-in-out;
+            word-wrap: break-word;
+        }
+
+        .bot-message {
+            background-color: #e9ecef;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .user-message {
+            background-color: #007bff;
+            color: #ffffff;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        /* Menu Options Container */
+        #chat-menu {
+            padding: 12px;
+            background: #ffffff;
+            border-top: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        /* Menu Buttons */
+        .menu-btn {
+            background-color: #ffffff;
+            color: #007bff;
+            border: 1px solid #007bff;
+            padding: 10px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: left;
+            font-weight: 500;
+        }
+
+        .menu-btn:hover {
+            background-color: #007bff;
+            color: #ffffff;
+        }
+
+        .menu-btn:active {
+            transform: scale(0.98);
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Typing Indicator */
+        .typing {
+            font-style: italic;
+            color: #888;
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="chat-widget">
+        <div id="chat-header">Product Assistant</div>
+        <div id="chat-body" id="chat-body">
+            </div>
+        <div id="chat-menu">
+            </div>
+    </div>
+
+    <script>
+        // 1. Define the Chat Flow (Menu Tree)
+        const chatFlow = {
+            start: {
+                message: "👋 Hi there! Welcome to our product page. What would you like to know?",
+                options: [
+                    { label: "✨ Core Features", next: "features" },
+                    { label: "💰 Pricing Plans", next: "pricing" },
+                    { label: "📞 Contact Sales", next: "contact" }
+                ]
+            },
+            features: {
+                message: "Our product is built for speed and reliability. Key features include:<br><br>• Real-time syncing<br>• Advanced analytics<br>• 24/7 customer support<br>• Cross-platform compatibility.",
+                options: [
+                    { label: "See Pricing", next: "pricing" },
+                    { label: "Back to Menu", next: "start" }
+                ]
+            },
+            pricing: {
+                message: "We have two simple plans:<br><br><b>Starter:</b> $9/month (Basic features)<br><b>Pro:</b> $29/month (All features + Priority Support)",
+                options: [
+                    { label: "Learn about Features", next: "features" },
+                    { label: "Contact Sales", next: "contact" },
+                    { label: "Back to Menu", next: "start" }
+                ]
+            },
+            contact: {
+                message: "You can reach our sales team directly at <b>sales@example.com</b> or call us at <b>+1 (555) 123-4567</b>. We reply within 24 hours!",
+                options: [
+                    { label: "Back to Menu", next: "start" }
+                ]
+            }
+        };
+
+        // DOM Elements
+        const chatBody = document.getElementById('chat-body');
+        const chatMenu = document.getElementById('chat-menu');
+
+        // 2. Helper function to append a message bubble
+        function appendMessage(text, sender) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message');
+            messageDiv.classList.add(sender === 'bot' ? 'bot-message' : 'user-message');
+            messageDiv.innerHTML = text;
+            chatBody.appendChild(messageDiv);
+            
+            // Auto-scroll to the bottom
+            chatBody.scrollTop = chatBody.scrollHeight;
+        }
+
+        // 3. Helper function to render the menu options
+        function renderMenu(nodeId) {
+            // Clear current menu
+            chatMenu.innerHTML = '';
+            
+            const node = chatFlow[nodeId];
+            if (!node || !node.options) return;
+
+            // Create buttons for each option
+            node.options.forEach(option => {
+                const btn = document.createElement('button');
+                btn.classList.add('menu-btn');
+                btn.innerText = option.label;
+                btn.onclick = () => handleOptionClick(option.label, option.next);
+                chatMenu.appendChild(btn);
+            });
+        }
+
+        // 4. Handle a user clicking an option
+        function handleOptionClick(userText, nextNodeId) {
+            // Remove menu buttons temporarily
+            chatMenu.innerHTML = '';
+
+            // Show user's selected text as a chat bubble
+            appendMessage(userText, 'user');
+
+            // Simulate a brief "thinking/typing" delay
+            setTimeout(() => {
+                const nextNode = chatFlow[nextNodeId];
+                appendMessage(nextNode.message, 'bot');
+                renderMenu(nextNodeId);
+            }, 600); // 600ms delay for realism
+        }
+
+        // 5. Initialize the chat
+        window.onload = () => {
+            // Start the flow
+            appendMessage(chatFlow['start'].message, 'bot');
+            renderMenu('start');
+        };
+    </script>
+</body>
+</html>
+
